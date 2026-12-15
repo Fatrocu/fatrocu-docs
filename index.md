@@ -4,13 +4,25 @@ nav_order: 1
 permalink: /
 ---
 
-# Fatrocu Wiki
+# From receipt to reviewed export
 
-Set up Fatrocu, review source documents and automate approved exports. Fatrocu 3.1 processes **e-Archive invoices, OKC Z reports and UTTS fuel slips** with a shared Rust core, a Windows desktop and Windows/Linux command-line tools.
+Take a clearer photo on your phone, inspect the document on your computer and decide which records to export.
+{: .intro }
 
-> **3.1.0-beta.1 preview.** Private extraction accuracy is **NOT RUN (dataset pending)**. Neither document-family gate has passed. Downloads are unsigned manual-test builds. Review every extracted value before approving a document; unreadable values stay blank/null. Stable 3.1.0 follows successful accuracy validation and the remaining release checks, with no confirmed date.
+[Open Capture](https://fatrocu.github.io/fatrocu-capture/){: .btn .btn-primary }
+[Set up the desktop](docs/getting-started.md){: .btn }
 
-## Start with your workflow
+## Choose a starting point
+
+**On your phone** · [Capture](docs/capture.md) checks framing and sharpness before saving the image in your browser.
+
+**At your desk** · [Desktop and CLI](docs/desktop-workflow.md) support e-Archive invoices, ÖKC Z reports and UTTS fuel slips. Review the original and approve each record before export.
+
+**For development** · [Generate a synthetic batch](docs/sahtekar.md) with Sahtekar and [test Inbox and Turkish OCR](docs/inbox.md). Inbox requires the development branches.
+
+> **3.1.0-beta.1** is an unsigned preview. The private accuracy benchmark has not run. Check every value against the source and leave unreadable fields blank.
+
+## Guides
 
 | What you want to do | Read this guide |
 | --- | --- |

@@ -1,4 +1,6 @@
-# Fatrocu 3.1 documentation
+# Fatrocu documentation
+
+[Capture](docs/capture.md) · [Synthetic data](docs/sahtekar.md) · [Inbox and OCR preview](docs/inbox.md)
 
 Product setup, document review and agent automation guides for the Rust Fatrocu applications. Read the published **[Fatrocu Wiki on GitHub Pages](https://fatrocu.github.io/fatrocu-docs/)**.
 

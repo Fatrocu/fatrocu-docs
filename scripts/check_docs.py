@@ -8,7 +8,7 @@ root = Path(__file__).resolve().parents[1]
 required = {
     "getting-started", "desktop-workflow", "cli-automation", "model-server",
     "schema-review", "privacy-and-data", "updates", "troubleshooting",
-    "benchmark-gate", "openwiki",
+    "benchmark-gate", "openwiki", "capture", "inbox", "sahtekar",
 }
 errors = []
 generated_parts = {".git", "_site", ".jekyll-cache", ".sass-cache"}
