@@ -1,43 +1,60 @@
-# Fatrocu Desktop 3.1
+---
+title: Desktop review
+nav_order: 3
+permalink: /desktop/
+---
 
-Native Windows Rust application using egui/eframe 0.37. Document extraction, validation, taxpayer direction, storage, approval and exports are owned by the shared fatrocu_core library in the sibling fatrocu-cli repository. There is no Tauri, web frontend or dependency on a CLI installed on PATH.
+# Review a receipt beside the original
 
-## Build
+## Demo
 
-Keep Fatrocu, fatrocu-cli and fatrocu-server as sibling repository checkouts. Use the exact core revision in core-revision.txt and the server revision in server-revision.txt. Then:
+<div class="demo-flow">
+  <video class="walkthrough" playsinline controls preload="none" poster="{{ '/media/desktop-poster.webp' | relative_url }}" aria-label="Synthetic coffee receipt reviewed in Fatrocu Desktop">
+    <source src="{{ '/media/desktop.mp4' | relative_url }}" type="video/mp4">
+    <track kind="captions" label="English" srclang="en" src="{{ '/media/desktop.vtt' | relative_url }}" default>
+  </video>
+  <div><strong>Desktop · 18 seconds</strong><p>Compare the receipt with the proposed date and total. Complete the seller details and VAT breakdown. Approve only after checking the original.</p><p>Animated walkthrough using the Linux beta and a synthetic document. The pointer and timing are illustrative.</p><a href="{{ '/getting-started/' | relative_url }}">Download the exercise →</a></div>
+</div>
 
-```text
-cargo build --locked
-cargo run --locked
-cargo test --locked --all-targets
-cargo clippy --locked --all-targets -- -D warnings
-```
+## 1. Choose the right taxpayer
 
-The supported desktop platform is Windows. PDF rendering requires Poppler pdftoppm on PATH; PDF text extraction is built into the Rust core. Optional pdftotext adds exact source-word coordinates. PNG/JPEG previews require no helper. The learning example in the parent workspace uses the same pinned eframe version and interaction APIs.
+Open **Settings / About → Taxpayer profiles**. Create the test profile in [First run](getting-started.md) and select it on **Upload**. Choose **OKC / Z report / UTTS**, then **Receipt**. Leave **Local OCR drafts** checked. This path uses the local image reader without contacting a model endpoint.
 
-For integrated model management, build fatrocu-server.exe and place it next to fatrocu.exe. The signed production package also includes fatrocu-updater.exe built from fatrocu-cli. The desktop directly links the core; the CLI executable is unnecessary. Local model setup downloads the runtime, default Qwen model and visual projector outside the installation. The model starts with loopback access only. Advanced models and hosting are available through the server terminal onboarding.
+Choose **Watch local folder** to inspect a folder or **Choose documents** for a one-time import. The watcher looks at top-level files while the application runs. **Read text** shows temporary evidence. **Import** retains a copy and creates a draft. Check the profile and document type before importing each file.
 
-## Workflow
+## 2. Verify the coffee receipt
 
-1. Settings / About: create a taxpayer with legal name and VKN/TCKN, then choose it on Upload.
-2. Choose e-Archive or OKC, select Z report/UTTS for OKC, and choose the tax merge preference.
-3. Drop multiple documents or choose files. Model work, parsing, database operations, file dialogs, image decoding and network calls run on a background worker.
-4. Review the actual source on the left and editable fields/original tax rows on the right. Select a field to highlight its extracted region. No highlight is fabricated when evidence is unavailable. PDF pages can be navigated.
-5. Correct extracted values, resolve review issues or individually acknowledge missing source values, then approve that document. Nothing is automatically approved.
-6. Approved: select records, export to Excel/CSV/JSON, send a record back to review, or delete its retained original and record after the application's confirmation.
+Open **receipt-0001.png → Review**. The original appears on the left. Compare it with each field on the right. Hover over an OCR line reference to see the text that produced a suggestion. Use **Verified** only for a matching value. Correct any other value manually.
 
-Source legal names remain in their original language. Unreadable fields remain blank/null with needs_review; missing numbers and taxes are never guessed. e-Archive direction follows the active taxpayer match. OKC displays Z number, and only UTTS requires a plate. Original rows survive changing the merge setting.
+| Field | Value in the synthetic example |
+| --- | --- |
+| Date | 2026-12-01 |
+| Document number | 6515 |
+| Seller legal name | FATROCU KAHVE |
+| Seller VKN/TCKN | 0000000000 |
+| Currency | TRY |
+| Gross total | 2.695,00 |
 
-Settings also expose export defaults, custom templates, local/remote model connections, connection checks, backups and version checks. Credentials are read from a named environment variable, never saved in settings. Non-loopback inference shows the exact external destination and requires the user to choose Send these documents before transmission. Redirects cannot silently transfer a document to another endpoint.
+A total VAT suggestion cannot tell you how many rates the receipt contains. Choose **Add tax row**. For this receipt, enter `KDV`, rate `10`, base `2450,00`, amount `245,00`. The base and tax add up to 2695,00.
 
-Originals and records live in application data until deletion. FATROCU_DATA_DIR can select a separate workspace outside Git; the CLI uses the same format. Backups create a fresh directory with SQLite plus retained sources.
+**Save corrections** keeps the record in review. Reopen it to resume. **Save and approve this document** approves only the document on screen. An issue that blocks approval must be resolved first. If the source is ambiguous, leave the record in review.
 
-Telemetry preference defaults to enabled, but package contents and purge behavior remain undecided. Collection, upload and purge are deferred; the UI says so explicitly.
+## 3. Check the Z report
 
-## Releases and current gates
+Return to **Upload**, switch to **Z report**, then import **z_report-0001-shadow.jpg**. The example shows SEPET 42, VKN 0000000000, date 2026-12-01, number 427 and total 6.786,24 TRY. Read the shadowed date directly. Enter the printed tax rows individually.
 
-Startup release checks are asynchronous; Settings / About provides Check for updates. Stable releases come from Fatrocu/Fatrocu on GitHub. Release notes and version are shown before the user chooses Update. The helper verifies GitHub's SHA-256 digest and the independently confirmed publisher certificate, stages files, closes the desktop, installs with rollback and relaunches. User data stays outside the replaceable installation. The project publisher identity and signed installation validation remain pending; missing trust causes a safe refusal. See the core repository's docs/releases.md for the portable ZIP contract.
+| Type | Rate | Base | Tax |
+| --- | ---: | ---: | ---: |
+| KDV | 1 | 1.505,18 | 15,05 |
+| KDV | 10 | 1.168,90 | 116,89 |
+| KDV | 20 | 3.316,85 | 663,37 |
 
-Windows native UI validation exercised Upload, source/field review, correction, individual approval, Approved actions and a JSON export using isolated synthetic data. Core tests cover all three output formats. Real Standard model installation and local API connectivity were also exercised. **Extraction benchmark: NOT RUN (dataset pending)**. No feature PR opens until both private template gates pass, and no PR is merged.
+The VAT total is 795,31. There are three rows. Adding the total as a fourth row would count the same tax twice. Verify the original before approving.
 
-Source citation: [reviewed implementation](https://github.com/Fatrocu/Fatrocu/blob/e99518fa4a301d14c2d08eb68574f865c3baa89c/src/main.rs).
+## 4. Export and correct
+
+In **Approved**, select the two records and choose a new path outside Git. CSV gives one tax row per line in this exercise. XLSX separates documents and taxes. JSON omits internal OCR evidence. Confirm the two document numbers and four tax rows in your export. To fix an approved record, use **Back to review**, correct it and approve it again. Previous exports are separate files.
+
+**Stop watching** ends the folder scan. It leaves saved records in place. See [retention and backups](privacy-and-data.md) for cleanup and [troubleshooting](troubleshooting.md) if the preview fails.
+
+[Review UI](https://github.com/Fatrocu/Fatrocu/blob/3.1.0-beta.2/src/main.rs) · [Inbox](https://github.com/Fatrocu/Fatrocu/blob/3.1.0-beta.2/src/inbox.rs) · [Export implementation](https://github.com/Fatrocu/fatrocu-cli/blob/3.1.0-beta.2/src/export.rs)

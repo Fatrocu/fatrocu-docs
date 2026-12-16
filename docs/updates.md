@@ -1,4 +1,12 @@
+---
+title: Signed updates
+nav_order: 8
+permalink: /updates/
+---
+
 # Signed release packaging
+
+The beta.2 downloads are unsigned, manual previews. Use [First run](getting-started.md) to check the archive and extract to a new directory. The Windows OCR launcher skips startup update checks. Linux Desktop does not include updater controls. The following requirements apply to stable releases.
 
 Updates use published stable GitHub Releases, never main. Candidate builds are not published or installed automatically. A release cannot be considered ready until normal tests and both private benchmark gates pass.
 
@@ -12,4 +20,4 @@ After manual release publication, GitHub's asset metadata must expose `digest: s
 
 Installation stages verified files away from the running application. The desktop closes only after its signed helper starts from a separate staging directory. The helper retries while the application exits, moves old files into a rollback directory, installs staged files and relaunches. Failed replacements restore previous files; rollback recovery files are preserved if restoring them fails. CLI Windows updates use the same bundled helper; Linux uses signed-archive verification and atomic replacement. Keep the installation writable by its owner; elevation and system-wide installers are not implemented.
 
-Source citation: [reviewed implementation](https://github.com/Fatrocu/fatrocu-cli/blob/6eeb108e90cb3f8512780b2f989736b3e5f10f58/src/update.rs).
+Source citation: [reviewed implementation](https://github.com/Fatrocu/fatrocu-cli/blob/f77e87bdb1d12f57f00b4b717f2787d8b3383231/src/update.rs).

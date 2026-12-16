@@ -1,24 +1,40 @@
-# Private extraction benchmark
+---
+title: Accuracy and limits
+nav_order: 10
+permalink: /benchmark/
+---
 
-Hold: **NOT RUN (dataset pending)**. The command is implemented but deliberately disabled until the user's readiness confirmation and instruction updates. Do not put any real documents, labels, manifest or generated accuracy report in Git.
+# What the OCR trial measured
 
-Inside the private workspace-root assets/ directory, create manifest.json with version, model_revision (the exact model repository revision) and documents. Each case has source and ground_truth relative paths. Source files must be distinct; duplicate hashes cannot count toward the ten-document minimum per family. All paths must resolve inside assets/.
+The trial used **180 synthetic images** generated with [Sahtekar](sahtekar.md). We counted exact matches on the date, document number, applicable total and total VAT when present. The denominator includes missing values.
 
-The OKC corpus must cover both Z reports and UTTS/fuel slips; a corpus containing only one subtype is incomplete. The ten-document minimum applies to the combined OKC family, not separately to each subtype. Review blur, contrast, rotation, additional taxes and unreadable-field coverage against the workspace benchmark procedure before execution. The model revision in the manifest is human-declared and must match the running server's verified configuration.
+| Set | Targets | First pass correct | With second pass correct |
+| --- | ---: | ---: | ---: |
+| Development, seeds 42 and 771 | 402 | 309 | 387 |
+| Additional dates, seed 20261216 | 201 | 144 | 186 |
+| Combined | 603 | 453 (75.1%) | 573 (95.0%) |
 
-Each human-reviewed ground-truth file has kind, profile, fields and taxes. Profile has id, legal_name and tax_id. Fields map every applicable required key to a Field; label optional fields too when applicable. Ground truth never derives a source value from an assumption. Absent/unreadable values are null with needs_review=true. Taxes use the same nullable Field representation for tax_type/rate/base/amount. Use `fatrocu-cli schema --kind z-report` for a blank extraction envelope, then add kind/profile around fields/taxes for ground truth. No filled labels are shipped in this repository.
+The additional set reused the same 20 layouts. Each document had a clean, tilted and creased view. The views are correlated. These numbers describe field suggestions on those fixtures only. They do not measure real customer accuracy, complete accounting records or successful posting.
 
-After the user confirms readiness, update agent.md, agents.md, claude.md and benchmarks.md and resolve BENCH-001 first. Then set FATROCU_BENCHMARK_ENABLED=1 and FATROCU_BENCHMARK_DATA to the absolute workspace assets/ path. Run:
+## Where the improvement came from
 
-```text
-fatrocu-cli benchmark --dataset <ABSOLUTE_ASSETS_PATH> --report <NEW_PRIVATE_REPORT_PATH> --commit <CANDIDATE_COMMIT>
+The second pass read 180 regions in 116 images. It filled 120 gaps. Eight disagreements were held for a reviewer, and 22 other targets remained blank. All measured fields matched in 155 images, up from 86. Seller details and itemized taxes still require separate review.
+
+An additional 80 stress images were excluded from the table. One blurred preview showed 1.676,55 TRY instead of 1.876,55 TRY. The low-quality warning left the draft empty. Never approve a record from an image score alone.
+
+## Run one comparison
+
+With a sibling Sahtekar checkout, its dependencies and fonts, Turkish Tesseract and the [local runtime](inbox.md#second-pass-setup), run the following in the CLI source checkout.
+
+```sh
+cargo build --release --locked --bin fatrocu-cli
+python3 scripts/benchmark-ocr.py target/release/fatrocu-cli --seed 42 --workers 2
 ```
 
-Run once at PR readiness, after normal tests. The local model server must be running; remote inference is rejected for benchmarks. Incomplete corpora, bad labels and failures exit nonzero. No performance benchmark is required.
+This command generates a single batch. It checks that the selected regions were read and flags a drop in correct suggestions or an increase in wrong values. It does not reproduce the full multi-seed experiment by itself.
 
-Each family (e_archive and okc, including Z/UTTS) must independently meet 95% required-field exact match, 98% critical-field exact match and 90% exact documents. Critical hallucinations fail immediately. Both merged and unmerged tax views are scored. Taxes are assigned independent of row order with maximum matching field score; exact duplicate rows retain multiplicity. Formatting normalization never changes digits or treats an extraction miss as correct. Percent gates compare integer counts without rounding.
+## Private validation
 
-Reports contain commit, model ID/revision, schema version, dataset version/manifest hash, field counts, critical hallucination counts and exact-document counts. They contain no source bytes, expected/actual field values, filenames, taxpayer IDs or telemetry. Share only aggregate summaries after the gate actually passes.
+The independent real-document benchmark is **pending**. Keep all customer inputs and labels out of source control. The beta makes no real-data accuracy claim.
 
-Source citation: [reviewed accuracy gate](https://github.com/Fatrocu/fatrocu-cli/blob/6eeb108e90cb3f8512780b2f989736b3e5f10f58/src/benchmark.rs).
-
+[Comparison script](https://github.com/Fatrocu/fatrocu-cli/blob/3.1.0-beta.2/scripts/benchmark-ocr.py) · [Private benchmark specification](https://github.com/Fatrocu/fatrocu-cli/blob/3.1.0-beta.2/docs/benchmark.md)
