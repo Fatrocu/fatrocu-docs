@@ -6,7 +6,7 @@
 | --- | --- |
 | [![Check a receipt and its tax rows](media/desktop.webp)](https://fatrocu.github.io/fatrocu-docs/desktop/#demo) | [![Inspect a conflicting document number](media/cli.webp)](https://fatrocu.github.io/fatrocu-docs/cli/#demo) |
 
-The guides cover the unsigned 3.1.0-beta.2 Desktop and CLI builds. The [optional model server](docs/model-server.md) is separate. The examples and recorded application states use synthetic documents.
+Use [optional local model endpoints](docs/model-server.md) for model-assisted tasks. The examples use synthetic documents.
 
 ## Where to start
 
