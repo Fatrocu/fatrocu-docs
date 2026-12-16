@@ -6,6 +6,8 @@ permalink: /updates/
 
 # Signed release packaging
 
+The beta.2 downloads are unsigned, manual previews. Use [First run](getting-started.md) to check the archive and extract to a new directory. The Windows OCR launcher skips startup update checks. Linux Desktop does not include updater controls. The following requirements apply to stable releases.
+
 Updates use published stable GitHub Releases, never main. Candidate builds are not published or installed automatically. A release cannot be considered ready until normal tests and both private benchmark gates pass.
 
 Artifact names are `fatrocu-cli-windows-x86_64.zip`, `fatrocu-cli-linux-x86_64.zip` and `fatrocu-desktop-windows-x86_64.zip` (replace architecture for another supported build). Archives contain flat files only. Windows CLI contains fatrocu-cli.exe and fatrocu-updater.exe. Desktop contains fatrocu.exe, fatrocu-updater.exe and fatrocu-server.exe. Keep application data and model files outside the installation and release archive. Poppler remains an explicit external dependency for PDF rendering.

@@ -6,6 +6,8 @@ permalink: /model-server/
 
 # Fatrocu Server 3.1
 
+The optional [server preview](https://github.com/Fatrocu/fatrocu-server/releases/tag/3.1.0-beta.1) remains at beta.1. Skip it when using [local OCR](inbox.md).
+
 Rust terminal onboarding and llama.cpp model management for Windows and Linux. No custom /process API is exposed. The managed runtime supplies an HTTP/OpenAI-compatible text/image API.
 
 ## Build and start

@@ -4,53 +4,68 @@ nav_order: 2.3
 permalink: /inbox/
 ---
 
-# Inspect a folder with Inbox
+# Decide which documents need attention
 
-> **Development preview** · Inbox and local OCR are available in the [CLI source](https://github.com/Fatrocu/fatrocu-cli/tree/codex/inbox-quality) and [Windows desktop source](https://github.com/Fatrocu/Fatrocu/tree/codex/inbox-quality). The 3.1.0-beta.1 downloads predate this feature.
+Choose a taxpayer before scanning. Use a folder outside Git and separate each taxpayer’s documents. [Desktop](desktop-workflow.md) can keep watching while it is open. The [CLI](cli-automation.md) scans once per command.
 
-## Try a synthetic document
+## Read the evidence
 
-Generate the [small Sahtekar batch](sahtekar.md) first. Keep it outside Git. In a directory alongside Sahtekar and office-demo, use a current stable Rust toolchain.
+| Signal | What it means | Next action |
+| --- | --- | --- |
+| Exact copy | Same file bytes | Check the earlier record before importing. |
+| Visually similar | Thumbnails look alike | Compare the originals. Two similar receipts can be distinct. |
+| Low image score | A blur, lighting or framing check needs attention | Retake the photo or enter values manually. |
+| Two different readings | The first and second engines disagree | Check the source line. The draft leaves that field empty. |
+| No usable reading | Evidence is missing or does not pass the checks | Request a clearer original. |
 
-```sh
-git clone --branch codex/inbox-quality https://github.com/Fatrocu/fatrocu-cli.git
-cd fatrocu-cli
-cargo build --locked --bin fatrocu-cli
-cargo run --locked --bin fatrocu-cli -- ocr ../office-demo/inbox/receipt-0001.png
+A previous sighting does not establish that a document was approved, exported or posted. Re-importing identical bytes into the same profile is blocked once the original is retained. For a different capture, check the receipt number, date and total.
+
+## What happens during a read?
+
+1. **Inspect the image.** Fatrocu estimates quality and straightens tilted text. An uneven-lighting check can select adaptive thresholding. A score below 85 leaves fields blank in the draft. The preview can still contain mistakes.
+2. **Read the page.** Tesseract uses Turkish language data. PDFs with a text layer can use their embedded text. Local OCR drafts accept single-page documents.
+3. **Revisit uncertain regions.** When configured, the local helper uses line geometry and word confidence to select candidates. RapidOCR reads those crops. A new value must pass format checks and a score threshold. Two different readings trigger review.
+4. **Compare the source.** Check printed dates and totals. Verify the tax rows individually even when the VAT total looks correct. A quality score of 100 does not establish field accuracy.
+
+## Second pass setup
+
+**Windows Desktop** ships with the runtime. Start the application using `Fatrocu.cmd`. To run its bundled CLI from PowerShell, open the extracted directory and set these variables for the current shell.
+
+```powershell
+$env:PATH = "$PWD\tesseract;$env:PATH"
+$env:TESSDATA_PREFIX = "$PWD\tesseract\tessdata"
+$env:FATROCU_RAPID_DIR = "$PWD\rapid"
+.\fatrocu-cli.exe ocr C:\Trial\Inbox\market-0001-creased.jpg
 ```
 
-For image OCR, install Tesseract with Turkish language data. Run `tesseract --list-langs` and look for `tur`. For scanned PDFs also install Poppler and put `pdftoppm` on PATH. Each command reads one page. Use `--page 2` for the second PDF page. Files must be regular files up to 64 MiB and PDFs can have at most 50 pages.
+**Linux** and standalone CLI packages require a separate runtime. First confirm that `tesseract --list-langs` includes `tur`. The example below targets a conventional x86_64 Linux Python 3.12 installation with venv support. It downloads dependencies and the Latin model during setup. None of the commands upload a document.
 
-**Read the method field.** A result of `pdf_text` comes from the PDF's embedded text. If the selected page contains no alphanumeric text, Fatrocu renders it and uses `tesseract_tur`. For mixed pages, compare the visible document with the result. A text layer can be incomplete.
+```sh
+export FATROCU_RAPID_DIR="$HOME/.local/share/fatrocu-rapid"
+mkdir -p "$FATROCU_RAPID_DIR"
+python3.12 -m venv "$FATROCU_RAPID_DIR/python"
+"$FATROCU_RAPID_DIR/python/bin/python" -m pip install \
+  rapidocr-onnxruntime==1.4.4 onnxruntime==1.23.2 \
+  opencv-python==4.12.0.88 numpy==2.2.6
+(
+  set -e
+  cd "$FATROCU_RAPID_DIR"
+  curl -fL https://www.modelscope.cn/models/RapidAI/RapidOCR/resolve/v3.10.0/onnx/PP-OCRv4/rec/latin_PP-OCRv3_rec_mobile.onnx -o latin.onnx
+  echo 'e9d7a33667e8aaa702862975186adf2012e3f390cc0f9422865957125f8071cf  latin.onnx' | sha256sum -c -
+)
+```
 
-## Watch a folder on Windows
+Start Fatrocu from the same shell. The path must be absolute. On Windows the runtime expects `python/python.exe` under the configured directory. On Linux it expects `python/bin/python`. Both read `latin.onnx` from the configured directory. On NixOS use the [Nix shell](getting-started.md#nixos) for the application libraries. Python wheels may require additional native libraries.
 
-1. On Upload, select the correct taxpayer. Use a separate test profile for fictional documents.
-2. Choose **Watch local folder** and select the inbox directory. The desktop checks the top level every five seconds while running. A change in names, sizes or modification times triggers another scan.
-3. Choose **Read text** for a local preview. Check the date, number, tax lines and total against the original. The preview does not populate accounting fields.
-4. Import only a document supported by the selected template. Use **Stop watching** to disconnect the folder.
+## Interpret the JSON
 
-## Understand the labels
-
-| Label | What it means |
+| `second_pass` | Result |
 | --- | --- |
-| Seen | The same file hash was scanned previously under this taxpayer. Posting status is unknown. |
-| Exact copy | Another file in this folder has identical bytes. Both remain visible. |
-| Possibly similar | Two images look close after resizing. Check them individually, especially small changes to numbers. |
-| Below 85 | Inspect the crop, glare, lighting or focus. You can still read and import the file. |
+| `not_configured` | The runtime directory is unset. Only first-pass evidence is available. |
+| `not_needed` | The selection step chose no regions. |
+| `rapidocr` | The helper read at least one region. Inspect conflicts before approving. |
+| `failed` | Check the model checksum, executable path and Python packages. First-pass readings can still appear. |
 
-[Capture](capture.md) uses an 85-point shutter threshold. Inbox adapts its image measurements to existing files, including full-page scans. Even a 100-point image can produce incorrect text.
+In the [four-file trial](getting-started.md) the blurred market receipt produced a plausible but wrong total. The score of 59 kept it out of the editable fields. This is why the original matters.
 
-## Check the entire batch
-
-The CLI scans once. Run these commands with an existing synthetic profile ID in place of PROFILE_ID. Keep the scan output outside Git. It includes private paths and hashes.
-
-```sh
-cargo run --locked --bin fatrocu-cli -- profile list
-cargo run --locked --bin fatrocu-cli -- inbox --profile PROFILE_ID ../office-demo/inbox > ../scan.json
-python ../Sahtekar/check_inbox.py ../office-demo/labels.json ../scan.json
-```
-
-The audit checks file identities and duplicate suggestions. It does not grade accounting accuracy. Inbox stores scan history per taxpayer. The standalone OCR command prints text locally without updating those records. Keep its output private.
-
-[Quality checks](https://github.com/Fatrocu/fatrocu-cli/blob/51a04be9c043ceb1e09e9833858ce90399f69c2e/src/quality.rs) · [Text reader](https://github.com/Fatrocu/fatrocu-cli/blob/51a04be9c043ceb1e09e9833858ce90399f69c2e/src/ocr.rs) · [Windows UI](https://github.com/Fatrocu/Fatrocu/blob/4cb4ce57c6b4e2bcf0595c2d58b7ab6820dd42ab/src/inbox.rs)
+[Folder indexing](https://github.com/Fatrocu/fatrocu-cli/blob/3.1.0-beta.2/src/inbox.rs) · [Draft policy](https://github.com/Fatrocu/fatrocu-cli/blob/3.1.0-beta.2/src/ocr.rs) · [Region selection](https://github.com/Fatrocu/fatrocu-cli/blob/3.1.0-beta.2/src/rapid.py) · [Second-pass rules](https://github.com/Fatrocu/fatrocu-cli/blob/3.1.0-beta.2/src/second_pass.rs)

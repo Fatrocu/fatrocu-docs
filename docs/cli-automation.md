@@ -4,74 +4,89 @@ nav_order: 4
 permalink: /cli/
 ---
 
-# Fatrocu CLI and shared core 3.1
+# Inspect OCR results from the terminal
 
-Rust document extraction, human review and local export for Windows and Linux. This repository owns `fatrocu_core`; the native Windows desktop calls the library directly.
+## Demo
 
-## Build and test
+<div class="demo-flow">
+  <video class="walkthrough" playsinline controls preload="none" poster="{{ '/media/cli-poster.webp' | relative_url }}" aria-label="Two readings of one synthetic receipt number">
+    <source src="{{ '/media/cli.mp4' | relative_url }}" type="video/mp4">
+    <track kind="captions" label="English" srclang="en" src="{{ '/media/cli.vtt' | relative_url }}" default>
+  </video>
+  <div><strong>CLI · 18 seconds</strong><p>Tesseract found 44 on line 9. RapidOCR read 4844. The conflict is returned in JSON and the document number stays empty in the draft.</p><p>Animated terminal using actual beta output from the creased synthetic receipt. The file was renamed fis.jpg.</p><a href="{{ '/inbox/#second-pass-setup' | relative_url }}">Configure RapidOCR →</a></div>
+</div>
 
-```text
-cargo build --locked
-cargo test --locked --all-targets
-cargo clippy --locked --all-targets -- -D warnings
-cargo fmt --check
+## Preview without storing a record
+
+Extract the [CLI preview](https://github.com/Fatrocu/fatrocu-cli/releases/tag/3.1.0-beta.2) and check its SHA-256 file. On Linux run `chmod +x fatrocu-cli` if needed. Put the executable on PATH and [install the local engines](inbox.md#second-pass-setup). Run the examples from the parent of the [sample Inbox](getting-started.md), outside Git. They use a POSIX shell and jq for selecting JSON fields.
+
+```sh
+fatrocu-cli --version
+fatrocu-cli ocr Inbox/market-0001-creased.jpg | jq '.conflicts[0]'
 ```
 
-PDF text extraction is implemented in Rust. PDF page previews and scanned-PDF inference also require Poppler `pdftoppm` on PATH. Optionally, `pdftotext` adds exact word coordinates. Install Poppler through your operating system package manager or a trusted distribution. Images use PNG/JPEG directly.
+The example run returned this object. Engine versions and image transformations can change the result.
 
-## Local automation
-
-Start the model with `fatrocu-server setup`, then `fatrocu-server start` on subsequent launches. The default endpoint is `http://127.0.0.1:1842/v1`; the single text/vision model is `unsloth/Qwen3.5-4B-GGUF:UD-Q4_K_XL`.
-
-```text
-fatrocu-cli profile add --name "Client legal name" --tax-id <VKN_OR_TCKN>
-fatrocu-cli template list
-fatrocu-cli process <file.xml> <scan.pdf> --profile <PROFILE_ID>
-fatrocu-cli process <z-report.png> --profile <PROFILE_ID> --template okc --kind z-report
-fatrocu-cli process <fuel-slip.jpg> --profile <PROFILE_ID> --template okc --kind utts
-fatrocu-cli list
-fatrocu-cli show <DOCUMENT_ID>
-fatrocu-cli review <DOCUMENT_ID> --revision 1 --set seller_name="Correct legal name"
-fatrocu-cli approve <DOCUMENT_ID> --revision 2
-fatrocu-cli export --output <NEW_OUTPUT_PATH.xlsx> --format xlsx
-fatrocu-cli reopen <DOCUMENT_ID> --revision 3
+```json
+{
+  "field": "document_number",
+  "first": "44",
+  "second": "4844",
+  "line": 9
+}
 ```
 
-Use `--no-model` for deterministic/manual imports; unreadable fields remain null and require review. Nothing is auto-approved. Every edit/approval/reopen/delete requires the current revision, so an automation cannot overwrite a concurrent review. Approved records must be reopened before editing. `review --input` accepts the full Document returned by `show.document`; `--taxes` accepts a TaxRow array. `--set field=` clears a value.
+Run without the pipe to see all fields. Inspect `second_pass`, `regions`, `candidates` and `conflicts`. The preview requires no taxpayer profile. Its output can contain sensitive document text, so keep logs private.
 
-Approval rejects missing required values until the reviewer corrects them or individually acknowledges the issue with `--acknowledge-missing <FIELD_PATH>`. Acknowledgement retains the null and needs-review flag; it does not invent a value. Invalid dates, tax IDs, decimals and coordinates cannot be acknowledged away.
+## Create a draft
 
-For e-Archive, matching seller/buyer tax IDs determine sale/purchase. Neither or both matching leaves direction null. Z reports use Z number; UTTS additionally requires the plate. Original tax rows are retained. Merging groups only complete rows with the same tax type and exact rate.
+Use an empty trial directory. Keep the same shell open for the example. A repeated profile creation or repeated import may be rejected.
 
-## Settings, credentials and privacy
-
-```text
-fatrocu-cli settings show
-fatrocu-cli settings set --default-export csv
-fatrocu-cli settings set --endpoint <HTTPS_BASE_URL/v1> --model <MODEL_ID> --api-key-env MODEL_API_KEY
-fatrocu-cli settings set --protocol anthropic --endpoint https://api.anthropic.com/v1 --model <MODEL_ID> --api-key-env ANTHROPIC_API_KEY
-fatrocu-cli connection-check
-fatrocu-cli backup <NEW_BACKUP_DIRECTORY>
+```sh
+export FATROCU_DATA_DIR="$PWD/trial-data"
+profile=$(fatrocu-cli profile add --name Demo --tax-id 1234567890 | jq -er .id)
+fatrocu-cli inbox --profile "$profile" ./Inbox
+fatrocu-cli process --ocr --kind receipt --profile "$profile" Inbox/receipt-0001.png > draft.json
+id=$(jq -er '.[0].document.id' draft.json)
+fatrocu-cli show "$id"
 ```
 
-Credentials are read from the named environment variable. They are never persisted in settings. OpenAI-compatible chat models must support text/image messages, JSON mode, temperature and max_tokens. Claude uses Messages protocol version 2023-06-01. Provider accounts, model availability and billing are managed by the user; live hosted-provider tests are not run without credentials and explicit data-transfer authorization.
+The Inbox command scans once. For a daily closing report use `--kind z-report`. Local OCR accepts a single-page PDF or an image. For a multi-page PDF use `ocr file.pdf --page 2` to inspect one page.
 
-For every non-loopback inference endpoint, the CLI prints the exact destination disclosure to stderr and refuses document transfer without `--allow-remote-document-transfer`. HTTP redirects and HTTP proxy use are disabled for model requests. No remote endpoint is configured by default. Connection checks do not send documents. Startup version checks use only release metadata and never alter JSON stdout.
+## Correct the sample
 
-The application-data directory is shared with the desktop. Override it with `FATROCU_DATA_DIR` or `--data-dir`. It contains SQLite records and retained originals, outside the installation. The core rejects data/backup/export destinations inside Git checkouts. Delete a document with `delete <ID> --revision <N>`; back up first if you need to retain it. Backup copies the database and source directory to a fresh destination.
+Compare the original coffee receipt with the [Desktop example](desktop-workflow.md). If the sample matches, save its single printed tax row in `vat.json`.
 
-Telemetry preference defaults to enabled and can be changed with `settings set --telemetry false`. **Package collection and purge are deferred until the user decides its contents and disable/delete behavior.** No telemetry package is created, uploaded or erased by this implementation.
+```json
+[
+  {
+    "tax_type": {"value": "KDV"},
+    "rate": {"value": "10"},
+    "base": {"value": "2450,00"},
+    "amount": {"value": "245,00"}
+  }
+]
+```
 
-## Exports and custom templates
+The following edit assumes a newly created draft at revision 1.
 
-Only approved records can be exported. The saved default format is used when `--format` is omitted. XLSX has Documents and Taxes sheets; exact decimal text avoids numeric precision loss, and identifiers remain strings. CSV repeats document fields per tax row and neutralizes formula-like values. JSON includes the shared record schema. Outputs never overwrite an existing file.
+```sh
+fatrocu-cli review "$id" --revision 1 --taxes vat.json \
+  --set date=2026-12-01 --set document_number=6515 \
+  --set seller_name="FATROCU KAHVE" --set seller_tax_id=0000000000 \
+  --set currency=TRY --set gross_total=2695,00
+fatrocu-cli show "$id"
+```
 
-`template add <DEFINITION.json>` saves a named custom template extending a built-in family. Definitions must retain built-in keys; see [schema and templates](schema-review.md).
+## Approve one reviewed record
 
-## Updates and extraction gate
+Check the new revision and all issues. The commands below apply only after a person has reviewed this example at revision 2. Keep approval out of unattended batch scripts.
 
-`fatrocu-cli update` shows the latest published stable GitHub Release and its notes. `update --install` selects this OS/architecture, verifies its published SHA-256 digest and publisher identity, then installs with rollback. Windows requires the signed bundled helper and a confirmed certificate fingerprint in `FATROCU_TRUSTED_PUBLISHER_SHA256`; Linux requires minisign and a confirmed `FATROCU_TRUSTED_MINISIGN_KEY`. Missing trust information causes a refusal, never an unchecked install. See [release packaging](updates.md).
+```sh
+fatrocu-cli approve "$id" --revision 2
+fatrocu-cli export --id "$id" --format csv --output receipt.csv
+```
 
-Extraction benchmark: **NOT RUN (dataset pending)**. Do not enable it until the user explicitly confirms readiness and the workspace agent instructions are updated. See [private benchmark format](benchmark-gate.md) and the workspace `benchmarks.md`. Unit and integration tests use synthetic data and do not satisfy the private accuracy gate. No code PR may open until both template gates pass; no PR is merged by this work.
+Expect one CSV row with number 6515 and VAT 245,00. For corrections, `reopen` requires the current revision. If an edit is stale, reload the record and compare changes before retrying. Export refuses a selection that contains unapproved records.
 
-Source citation: [reviewed implementation](https://github.com/Fatrocu/fatrocu-cli/blob/f77e87bdb1d12f57f00b4b717f2787d8b3383231/README.md).
+[Command definitions](https://github.com/Fatrocu/fatrocu-cli/blob/3.1.0-beta.2/src/main.rs) · [Storage and revisions](https://github.com/Fatrocu/fatrocu-cli/blob/3.1.0-beta.2/src/storage.rs) · [Schema and review rules](schema-review.md)
